@@ -79,11 +79,19 @@ PluginSettings {
 
     // Live preview: while this page exists, the widget keeps the menu open.
     // Plugin-wide variable instead of a setting, so it is never saved.
+    // DMS (since 2.1) can build the page twice and then destroy the first
+    // copy while the second is shown: the pages are counted, settingsOpen
+    // only drops when the last one is gone.
     Component.onCompleted: {
+        PluginService.setGlobalVar(pluginId, "settingsPages", (PluginService.globalVars[pluginId]?.settingsPages ?? 0) + 1);
         PluginService.setGlobalVar(pluginId, "settingsOpen", true);
         focusTimer.restart();
     }
-    Component.onDestruction: PluginService.setGlobalVar(pluginId, "settingsOpen", false)
+    Component.onDestruction: {
+        const left = Math.max(0, (PluginService.globalVars[pluginId]?.settingsPages ?? 1) - 1);
+        PluginService.setGlobalVar(pluginId, "settingsPages", left);
+        PluginService.setGlobalVar(pluginId, "settingsOpen", left > 0);
+    }
 
     // ── Collapsible sections ─────────────────────────────────────────────
     // DMS' SettingsCard (as in the other DMS settings). Open/closed is

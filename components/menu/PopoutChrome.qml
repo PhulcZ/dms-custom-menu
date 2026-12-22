@@ -292,12 +292,24 @@ Item {
             return;
         const find = findItem;
         // DMS' content container (holds the progress) is outside the chrome
-        const cc = find(host.contentWindow?.contentItem, item => "morphProgress" in item && "scaleValue" in item);
+        // Until DMS 2.1 it published the progress as morphProgress; since 2.2
+        // only its SpringMotion child (id morph, non-visual, in data) has it
+        const cc = find(host.contentWindow?.contentItem, item => "scaleValue" in item && ("morphProgress" in item || "computedScaleCollapsed" in item));
         const win = host.contentWindow;
-        if (!cc || !win) {
+        let spring = null;
+        if (cc && !("morphProgress" in cc)) {
+            for (const obj of cc.data) {
+                if (obj && "value" in obj && "retarget" in obj && "snapTo" in obj) {
+                    spring = obj;
+                    break;
+                }
+            }
+        }
+        if (!cc || !win || (!spring && !("morphProgress" in cc))) {
             console.warn("customMenu: animation container not found (DMS changed?)");
             return;
         }
+        const progress = () => spring ? spring.value : cc.morphProgress;
         // Only for a free-standing menu: docked, DMS' frame grows the surface
         // from the bar and the content has to follow it
         const custom = () => menu.menuAnimation !== "dms" && !host._fluidMotionActive && !host.connected;
@@ -324,13 +336,13 @@ Item {
             b.value = Qt.binding(fn);
             b.when = Qt.binding(custom);
         };
-        make("x", () => (1 - cc.morphProgress) * toCenter("x") + 0 * win.width);
-        make("y", () => (1 - cc.morphProgress) * toCenter("y") + 0 * win.height);
-        make("scale", () => startScale() + (1 - startScale()) * cc.morphProgress);
+        make("x", () => (1 - progress()) * toCenter("x") + 0 * win.width);
+        make("y", () => (1 - progress()) * toCenter("y") + 0 * win.height);
+        make("scale", () => startScale() + (1 - startScale()) * progress());
         // Fade with the progress (DMS' directional effect does not fade, its
         // mask hides the menu; without the mask a small menu would linger
         // until the spring settles): gone below 10 %, full from 60 %
-        make("opacity", () => Math.max(0, Math.min(1, (cc.morphProgress - 0.1) / 0.5)));
+        make("opacity", () => Math.max(0, Math.min(1, (progress() - 0.1) / 0.5)));
         // DMS' shadow layers (one of them keeps its full size while DMS'
         // directional reveal runs): same position, scale and fade as the
         // menu, so the shadow grows and appears with it

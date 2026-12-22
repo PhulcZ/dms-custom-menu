@@ -2703,18 +2703,23 @@ PluginComponent {
     // Settings closed with the gear in the menu: the menu stays open
     property bool keepOpenAfterSettings: false
     onPreviewActiveChanged: {
-        if (previewActive && !menuOpen)
-            triggerPopout();
-        else if (!previewActive && menuOpen && !keepOpenAfterSettings)
-            closePopout();
-        if (!previewActive)
-            keepOpenAfterSettings = false;
+        // A frame later: opening writes plugin-wide variables right away,
+        // which previewActive reads (binding loop while it was evaluated)
+        Qt.callLater(syncPreviewPopout);
         settingsShrink = 0;
         if (previewActive) {
             placeSettingsSoon();
         } else {
             placeSettingsTimer.stop();
         }
+    }
+    function syncPreviewPopout() {
+        if (previewActive && !menuOpen)
+            triggerPopout();
+        else if (!previewActive && menuOpen && !keepOpenAfterSettings)
+            closePopout();
+        if (!previewActive)
+            keepOpenAfterSettings = false;
     }
 
     // ── Move the settings window next to the menu (Hyprland only) ────────
@@ -2938,11 +2943,16 @@ PluginComponent {
     readonly property string screensKey: "screens_" + (instanceId || "main")
     readonly property string screenToken: Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
     function registerScreen(add) {
+        // DMS sets pluginId after the screen: without it the entry would
+        // land under an empty plugin id
+        if (!pluginId)
+            return;
         const list = (PluginService.globalVars[pluginId]?.[screensKey] ?? []).filter(e => e && e.token !== screenToken && typeof e === "object");
         PluginService.setGlobalVar(pluginId, screensKey, add && screenName ? list.concat([{ "screen": screenName, "token": screenToken }]) : list);
     }
     Component.onDestruction: registerScreen(false)
     onScreenNameChanged: registerScreen(true)
+    onPluginIdChanged: registerScreen(true)
     // One widget per instance answers: the first on the focused screen,
     // else the first by screen name
     readonly property bool ipcAnswers: {

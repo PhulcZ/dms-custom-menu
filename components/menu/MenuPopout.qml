@@ -143,7 +143,8 @@ PopoutComponent {
             readonly property bool wantsBlur: menu.menuTransparent && !menu.menuBlurOff
             property var blurRegion: Region {
                 // Window geometry, following DMS' animation
-                readonly property var g: menu.blurGeom(ownSurface, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, ownSurface.x, ownSurface.y, ownSurface.width, ownSurface.height, menu.menuSurfaceRadius)
+                // While the popout is torn down its context (menu) is gone already
+                readonly property var g: typeof menu === "undefined" || !menu ? ({ "x": 0, "y": 0, "w": 0, "h": 0, "r": 0 }) : menu.blurGeom(ownSurface, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, ownSurface.x, ownSurface.y, ownSurface.width, ownSurface.height, menu.menuSurfaceRadius)
                 x: g.x
                 y: g.y
                 width: g.w
@@ -151,8 +152,13 @@ PopoutComponent {
                 radius: g.r
             }
             onWantsBlurChanged: menu.setBlurPart("__surface", wantsBlur ? blurRegion : null)
-            Component.onCompleted: menu.setBlurPart("__surface", wantsBlur ? blurRegion : null)
-            Component.onDestruction: menu.setBlurPart("__surface", null)
+            // Own copy: on teardown the popout's context (menu) is gone already
+            property var menuRef: null
+            Component.onCompleted: {
+                menuRef = menu;
+                menu.setBlurPart("__surface", wantsBlur ? blurRegion : null);
+            }
+            Component.onDestruction: menuRef?.setBlurPart("__surface", null)
             x: -PopoutMetrics.contentPadding
             y: -PopoutMetrics.contentPadding
             width: parent.width + PopoutMetrics.contentPadding * 2
@@ -169,7 +175,8 @@ PopoutComponent {
             readonly property bool wantsBlur: menu.menuTransparent && (menu.cfg.cardBlur ?? false) === true
             property var blurRegion: Region {
                 // Window geometry, following DMS' animation
-                readonly property var g: menu.blurGeom(card, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, card.x, card.y, card.width, card.height, card.radius)
+                // While the popout is torn down its context (menu) is gone already
+                readonly property var g: typeof menu === "undefined" || !menu ? ({ "x": 0, "y": 0, "w": 0, "h": 0, "r": 0 }) : menu.blurGeom(card, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, card.x, card.y, card.width, card.height, card.radius)
                 x: g.x
                 y: g.y
                 width: g.w
@@ -177,11 +184,14 @@ PopoutComponent {
                 radius: g.r
             }
             onWantsBlurChanged: menu.setBlurPart("__card", wantsBlur ? blurRegion : null)
+            // Own copy: on teardown the popout's context (menu) is gone already
+            property var menuRef: null
             Component.onCompleted: {
+                menuRef = menu;
                 menu.canvasCard = card;
                 menu.setBlurPart("__card", wantsBlur ? blurRegion : null);
             }
-            Component.onDestruction: menu.setBlurPart("__card", null)
+            Component.onDestruction: menuRef?.setBlurPart("__card", null)
 
             // Scope list of the chip in the search field: a click
             // outside closes it
@@ -844,7 +854,8 @@ PopoutComponent {
                                     readonly property bool wantsBlur: menu.menuTransparent && !!style?.blur
                                     property var blurRegion: Region {
                                         // Window geometry, following DMS' animation
-                                        readonly property var g: menu.blurGeom(elementBg, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, elementBg.x + slotItem.x, elementBg.y + slotItem.y, elementBg.width, elementBg.height, elementBg.radius)
+                                        // While the popout is torn down its context (menu) is gone already
+                                        readonly property var g: typeof menu === "undefined" || !menu ? ({ "x": 0, "y": 0, "w": 0, "h": 0, "r": 0 }) : menu.blurGeom(elementBg, menu.menuOpen, menu.dmsWrapper?.x ?? 0, menu.dmsWrapper?.y ?? 0, menu.dmsWrapper?.scale ?? 1, elementBg.x + slotItem.x, elementBg.y + slotItem.y, elementBg.width, elementBg.height, elementBg.radius)
                                         x: g.x
                                         y: g.y
                                         width: g.w
@@ -852,8 +863,15 @@ PopoutComponent {
                                         radius: g.r
                                     }
                                     onWantsBlurChanged: menu.setBlurPart(slotItem.element.id, wantsBlur ? blurRegion : null)
-                                    Component.onCompleted: menu.setBlurPart(slotItem.element.id, wantsBlur ? blurRegion : null)
-                                    Component.onDestruction: menu.setBlurPart(slotItem.element.id, null)
+                                    // Own copies: on teardown the popout's context (menu, slotItem) is gone already
+                                    property var menuRef: null
+                                    property string blurKey: ""
+                                    Component.onCompleted: {
+                                        menuRef = menu;
+                                        blurKey = slotItem.element.id;
+                                        menu.setBlurPart(blurKey, wantsBlur ? blurRegion : null);
+                                    }
+                                    Component.onDestruction: menuRef?.setBlurPart(blurKey, null)
                                 }
 
                                 // Content never spills over the element
@@ -925,16 +943,26 @@ PopoutComponent {
                                     "r": originX + editOutline.x + editOutline.width, "b": originY + editOutline.y + editOutline.height,
                                     "n": toolCount, "btn": removeButton.width
                                 })
-                                onToolInfoChanged: layoutArea.reportToolInfo(slotItem.element.id, toolInfo)
+                                onToolInfoChanged: areaRef?.reportToolInfo(toolKey, toolInfo)
+                                // Own copies: on teardown the popout's context (layoutArea,
+                                // menu, slotItem, jumpFrame) is gone already
+                                property var areaRef: null
+                                property var menuRef: null
+                                property var frameRef: null
+                                property string toolKey: ""
                                 Component.onCompleted: {
-                                    layoutArea.reportToolInfo(slotItem.element.id, toolInfo);
+                                    areaRef = layoutArea;
+                                    menuRef = menu;
+                                    frameRef = jumpFrame;
+                                    toolKey = slotItem.element.id;
+                                    layoutArea.reportToolInfo(toolKey, toolInfo);
                                     menu.jumpFrames.push(jumpFrame);
                                 }
                                 Component.onDestruction: {
-                                    layoutArea.reportToolInfo(slotItem.element.id, null);
-                                    const i = menu.jumpFrames.indexOf(jumpFrame);
+                                    areaRef?.reportToolInfo(toolKey, null);
+                                    const i = menuRef ? menuRef.jumpFrames.indexOf(frameRef) : -1;
                                     if (i >= 0)
-                                        menu.jumpFrames.splice(i, 1);
+                                        menuRef.jumpFrames.splice(i, 1);
                                 }
                                 readonly property var place: layoutArea.toolPlacement[slotItem.element.id] ?? ({ "mode": "hidden" })
                                 readonly property bool toolsShown: layoutGrid.editMode && place.mode !== "hidden"

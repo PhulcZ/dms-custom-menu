@@ -407,7 +407,7 @@ FocusScope {
                         iconName: "interests"
                         text: "Material Symbols"
                         backgroundColor: root.symbolMode ? Theme.tertiary : Theme.tertiaryContainer
-                        textColor: root.symbolMode ? Theme.onTertiary : Theme.onTertiaryContainer
+                        textColor: root.symbolMode ? Theme.onPrimary : Theme.onTertiaryContainer
                         onClicked: {
                             root.dmsMode = false;
                             root.suggestMode = false;
@@ -423,7 +423,7 @@ FocusScope {
                         iconName: "auto_awesome"
                         text: I18n.trFor("customMenu", "DMS icons")
                         backgroundColor: root.dmsMode ? Theme.secondary : Theme.secondaryContainer
-                        textColor: root.dmsMode ? Theme.onSecondary : Theme.onSecondaryContainer
+                        textColor: root.dmsMode ? Theme.onPrimary : Theme.onSecondaryContainer
                         onClicked: {
                             root.symbolMode = false;
                             root.suggestMode = false;
